@@ -11,12 +11,15 @@
 		"homepage": "",
 		"sources": ""
 	},
-	"license": "MIT-License",
+	"license": "MIT",
 	"icon": "assets/compassbar/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
 			"net.mickylus.compassbar.CompassBar"
+		],
+		"client": [
+			"net.mickylus.compassbar.CompassBarClient"
 		],
 		"fabric-datagen": [
 			"net.mickylus.compassbar.CompassBarDataGenerator"

@@ -1,0 +1,119 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Compass Bar - overview</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #1e1e1e; }
+  body { width: 718px; padding: 16px; box-sizing: border-box; font-family: 'VT323', monospace; }
+  .mc { color: #fff; text-shadow: 1px 1px 0 #3f3f3f; font-size: 16px; }
+  .scene { background: #6f8fc9; border-radius: 12px; padding: 14px; }
+  .dark { background: #2a2a2a; border-radius: 12px; padding: 14px; }
+  .pan { background: rgba(16,16,16,.8); border: 2px solid #1b1b1b; box-shadow: inset 0 2px 0 #3a3a3a; padding: 10px; }
+  .btn { background: #3a3a3a; border: 2px solid #1b1b1b; box-shadow: inset 0 2px 0 #6a6a6a, inset 0 -2px 0 #262626; color: #fff;
+         text-shadow: 1px 1px 0 #3f3f3f; font-size: 16px; padding: 1px 8px; display: inline-flex; align-items: center; gap: 5px; }
+  .fld { background: #000; border: 1px solid #8e8e8e; padding: 0 5px; color: #e0e0e0; font-size: 16px; }
+  canvas { image-rendering: pixelated; }
+  .label { color: #c6c6c6; font-size: 16px; }
+  .stack { display: flex; flex-direction: column; gap: 14px; }
+</style>
+</head>
+<body>
+<div class="stack">
+  <div class="scene" style="display:flex;justify-content:center"><canvas id="bar"></canvas></div>
+  <div class="dark"><div id="icons" style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px"></div></div>
+  <div class="scene" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+    <div class="pan mc">
+      <div style="text-align:center;margin-bottom:8px">Waypoints · Overworld</div>
+      <div id="list" style="display:flex;flex-direction:column;gap:4px"></div>
+      <div style="display:flex;gap:6px;justify-content:center;margin-top:10px">
+        <span class="btn"><canvas data-g="add"></canvas>New</span><span class="btn">Close</span>
+      </div>
+    </div>
+    <div class="pan mc">
+      <div style="text-align:center;margin-bottom:8px">Edit waypoint</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div><span class="label">Name</span><br><span class="fld" style="display:block">Forest base</span></div>
+        <div style="display:flex;gap:5px;align-items:center">X <span class="fld">120</span> Y <span class="fld">64</span> Z <span class="fld">-340</span></div>
+        <span class="btn" style="align-self:flex-start"><canvas data-g="position"></canvas>Current position</span>
+        <div class="label">Icon</div><div id="ipick" style="display:flex;flex-wrap:wrap;gap:3px"></div>
+        <div class="label">Color</div><div id="cpick" style="display:grid;grid-template-columns:repeat(16,1fr);gap:2px"></div>
+        <div style="display:flex;gap:6px;justify-content:center;margin-top:4px"><span class="btn">Save</span><span class="btn">Cancel</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const P = {A:'#1b1b1b', B:'#ffffff', C:'#c6c6c6', D:'#8e8e8e'};
+const I = {
+  Diamond:  ["....A....","...ABA...","..ABBCA..",".ABBBCCA.","ABBCCCCDA",".ACCCCDA.","..ACCDA..","...ADA...","....A...."],
+  Star:     ["....A....","...ABA...","AAAABCAAA","ABBBBCCDA",".ABBCCDA.","..ABCCA..",".ABCAACDA","ABA...ADA","AA.....AA"],
+  Skull:    [".AAAAAAA.","ABBBBBCCA","ABBBBCCDA","ABAABAADA","ABAACAADA","ACCCACCDA",".ACCCCDA.",".ACADADA.","..AAAAA.."],
+  Flag:     ["AA.......","ABAAAAA..","ABBBBBCA.","ABBBBCCDA","ABCCCCDA.","ABAAAAA..","AB.......","AB.......","AA......."],
+  Bed:      [".........",".........","AAA......","ABAAAAAAA","ABBBBBBCA","ACCCCCCDA","AAAAAAAAA","ADA...ADA","AAA...AAA"],
+  Pickaxe:  ["..AAAAA..",".ABBBBCA.","ABAAAAACA","AA.ABA.AA","...ACA...","...ACA...","...ACA...","...ADA...","...AAA..."],
+  Tree:     ["...AAA...",".AABBCAA.","ABBBBCCCA","ABBCCCCDA","ACCCCCDDA",".AACDDAA.","...ACA...","...ADA...","..AAAAA.."],
+  Portal:   [".AAAAAAA.",".ADDDDDA.",".ADBCBDA.",".ADCBCDA.",".ADBCBDA.",".ADCBCDA.",".ADBCBDA.",".ADDDDDA.",".AAAAAAA."],
+  Chest:    [".........",".AAAAAAA.","ABBBBBBCA","ABCCCCCDA","AAAABAAAA","ACCADACDA","ACCCCCCDA","ADDDDDDDA","AAAAAAAAA"],
+  Sword:    [".......AA","......ABA",".....ABCA","....ABCA.","A..ABCA..",".AACCA...","..ADA....",".ADAAA...","AA..A...."],
+  Mountain: [".........","....A....","...ABA...","..ABBCA..","..ABCCAA.",".ABCCADCA",".ACCCDCDA","ACCCDDDDA","AAAAAAAAA"],
+  Heart:    [".........",".AA...AA.","ABBA.ABCA","ABBBABCDA","ABBCCCCDA",".ACCCCDA.","..ACCDA..","...ADA...","....A...."],
+  Spawn:    ["...AAA...","..AABAA..",".AABBBAA.","AABBCCCAA","ABBDACCDA","AACAACDAA",".ACCCDDA.",".ACCDDDA.",".AAAAAAA."]
+};
+const G = {
+  edit:     [".....DD","....BCD","...BCD.","..BCD..",".BCD...","BBD....","B......"],
+  chat:     ["BBBBBBB","B.....B","BC.C.CB","B.....B","BBBBBBB",".BB....",".B....."],
+  del:      ["..BBB..","BBBBBBB",".BCBCD.",".BCBCD.",".BCBCD.",".BCBCD.","..DDD.."],
+  add:      ["...B...","...B...","...B...","BBBBBBB","...B...","...B...","...B..."],
+  position: ["...B...",".BBBBB.",".B...B.","BB.B.BB",".B...B.",".BBBBB.","...B..."]
+};
+const DB = ['000000','222034','45283c','663931','8f563b','df7126','d9a066','eec39a','fbf236','99e550','6abe30','37946e',
+  '4b692f','524b24','323c39','3f3f74','306082','5b6ee1','639bff','5fcde4','cbdbfc','ffffff','9badb7','847e87',
+  '696a6a','595652','76428a','ac3232','d95763','d77bba','8f974a','8a6f30'];
+function hx(h){h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))}
+function col(c,t){const a=hx(P[c]);if(!t||c==='A')return P[c];const b=hx(t);return'rgb('+a.map((v,i)=>Math.round(v*b[i]/255)).join(',')+')'}
+function spr(ctx,rows,x,y,s,t){rows.forEach((r,j)=>[...r].forEach((c,i)=>{if(c!=='.'){ctx.fillStyle=col(c,t);ctx.fillRect((x+i)*s,(y+j)*s,s,s)}}))}
+function icon(name,s,t,set){const rows=(set||I)[name];const c=document.createElement('canvas');c.width=rows[0].length*s;c.height=rows.length*s;spr(c.getContext('2d'),rows,0,0,s,t);return c}
+
+document.querySelectorAll('canvas[data-g]').forEach(c=>{const r=G[c.dataset.g];c.width=14;c.height=14;spr(c.getContext('2d'),r,0,0,2)});
+
+const ic=document.getElementById('icons');
+Object.keys(I).filter(n=>n!=='Spawn').forEach((n,k)=>{const d=document.createElement('div');d.style.cssText='display:flex;flex-direction:column;align-items:center;gap:4px';
+  d.append(icon(n,5));const row=document.createElement('div');row.style.cssText='display:flex;gap:3px';
+  [DB[(k*5+9)%32],DB[(k*7+17)%32]].forEach(t=>row.append(icon(n,2,t)));d.append(row);
+  const l=document.createElement('div');l.className='label';l.style.fontSize='18px';l.textContent=n;d.append(l);ic.append(d)});
+
+const rows=[['Home','Bed','ffffff','120 / 64 / -340','85 m'],['Iron mine','Pickaxe','df7126','-48 / 12 / 210','312 m'],
+  ['Where I died','Skull','ac3232','903 / -31 / 77','1,204 m'],['Nether portal','Portal','76428a','15 / 70 / 15','40 m']];
+const L=document.getElementById('list');
+rows.forEach(([n,ico,c,xyz,d],k)=>{const r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:6px;padding:3px 4px;'+(k===1?'background:rgba(255,255,255,.14);':'');
+  r.append(icon(ico,2,c));const t=document.createElement('div');t.style.cssText='flex:1;min-width:0;line-height:1.05';
+  const a=document.createElement('div');a.textContent=n;const b=document.createElement('div');b.style.color='#c6c6c6';b.textContent=xyz+' · '+d;t.append(a,b);r.append(t);
+  ['edit','chat','del'].forEach(g=>{const s=document.createElement('span');s.className='btn';s.style.padding='3px';s.append(icon(g,2,null,G));r.append(s)});L.append(r)});
+
+const IP=document.getElementById('ipick');
+Object.keys(I).filter(n=>n!=='Spawn').forEach(n=>{const w=document.createElement('span');w.style.cssText='padding:1px;background:#262626;border:1px solid '+(n==='Bed'?'#fff':'#1b1b1b')+';display:inline-flex';w.append(icon(n,2,n==='Bed'?'5fcde4':null));IP.append(w)});
+const CP=document.getElementById('cpick');
+DB.forEach(h=>{const s=document.createElement('span');s.style.cssText='aspect-ratio:1;background:#'+h+';border:1px solid '+(h==='5fcde4'?'#fff':'#1b1b1b');CP.append(s)});
+
+const S=3,VW=196,VH=20,bx=7,bw=182,by=6,bh=5,cx=bx+91,half=84;
+const bar=document.getElementById('bar');bar.width=VW*S;bar.height=VH*S;
+const g=bar.getContext('2d');function px(x,y,w,h,c){g.fillStyle=c;g.fillRect(x*S,y*S,w*S,h*S)}
+const FN={N:["X...X","XX..X","X.X.X","X..XX","X...X","X...X","X...X"],E:["XXXXX","X....","XXXX.","X....","X....","X....","XXXXX"],
+  S:[".XXXX","X....",".XXX.","....X","....X","X...X",".XXX."],W:["X...X","X...X","X...X","X.X.X","X.X.X","XX.XX","X...X"]};
+function letter(ch,x,y,c,sh){[[1,sh],[0,c]].forEach(([o,cc])=>FN[ch].forEach((r,j)=>[...r].forEach((v,i)=>{if(v==='X')px(x+i+o,y+j+o,1,1,cc)})))}
+g.globalAlpha=.55;px(bx+1,by+1,bw-2,bh-2,'#000');g.globalAlpha=1;
+px(bx+1,by,bw-2,1,'#1b1b1b');px(bx+1,by+bh-1,bw-2,1,'#1b1b1b');px(bx,by+1,1,bh-2,'#1b1b1b');px(bx+bw-1,by+1,1,bh-2,'#1b1b1b');px(bx+1,by+1,bw-2,1,'#3a3a3a');
+const yaw=20;
+for(let d=0;d<360;d+=15){let r=((d-yaw+540)%360)-180;if(Math.abs(r)>90)continue;const x=Math.round(cx+r*half/90);
+  g.globalAlpha=Math.max(0,Math.min(1,(90-Math.abs(r))/20));
+  if(d%90===0){const ch='NESW'[d/90];letter(ch,x-2,by-1,ch==='N'?'#ff5555':'#fff',ch==='N'?'#3f1515':'#3f3f3f')}
+  else if(d%45===0)px(x,by+1,1,3,'#c6c6c6');else px(x,by+2,1,1,'#8e8e8e')}
+g.globalAlpha=1;
+[[-62,'Spawn',null],[-40,'Bed','5fcde4'],[38,'Pickaxe','df7126'],[70,'Portal','76428a']].forEach(([r,n,t])=>{const x=Math.round(cx+r*half/90);spr(g,I[n],x-4,by-2,S,t)});
+spr(g,["...A","..AB",".ABC","ABCD",".ACD","..AD","...A"],bx-5,by-1,S,'ac3232');
+[[0,'ABBBA'],[1,'.ACA.'],[2,'..A..']].forEach(([j,r])=>[...r].forEach((c,i)=>{if(c!=='.')px(cx-2+i,by+bh+3+j,1,1,P[c])}));
+</script>
+</body>
+</html>
