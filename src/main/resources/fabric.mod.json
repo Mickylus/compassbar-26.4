@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "compassbar",
+	"version": "${version}",
+	"name": "Compass Bar",
+	"description": "This mod adds a compass bar to show waypoints of your choice!",
+	"authors": [
+		"Mickylus"
+	],
+	"contact": {
+		"homepage": "",
+		"sources": ""
+	},
+	"license": "MIT-License",
+	"icon": "assets/compassbar/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"net.mickylus.compassbar.CompassBar"
+		],
+		"fabric-datagen": [
+			"net.mickylus.compassbar.CompassBarDataGenerator"
+		]
+	},
+	"mixins": [
+		"compassbar.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
